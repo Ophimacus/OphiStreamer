@@ -32,18 +32,25 @@
 
         <!-- Sidebar -->
         <Border BorderBrush="#1A2230" BorderThickness="0,0,1,0" Padding="8,16">
-          <StackPanel>
-            <TextBlock Text="OPHISTREAMER" Foreground="{StaticResource Accent}" FontSize="11" FontWeight="Bold" Margin="12,0,0,14"/>
-            <RadioButton x:Name="NavStream" GroupName="nav" Style="{StaticResource Nav}" IsChecked="True">
-              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7FC;" FontFamily="Segoe MDL2 Assets" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Stream"/></StackPanel>
-            </RadioButton>
-            <RadioButton x:Name="NavLog" GroupName="nav" Style="{StaticResource Nav}">
-              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Connection log"/></StackPanel>
-            </RadioButton>
-            <RadioButton x:Name="NavSettings" GroupName="nav" Style="{StaticResource Nav}">
-              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Settings"/></StackPanel>
-            </RadioButton>
-          </StackPanel>
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="*"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel>
+              <TextBlock Text="OPHISTREAMER" Foreground="{StaticResource Accent}" FontSize="11" FontWeight="Bold" Margin="12,0,0,14"/>
+              <RadioButton x:Name="NavStream" GroupName="nav" Style="{StaticResource Nav}" IsChecked="True">
+                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7FC;" FontFamily="Segoe MDL2 Assets" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Stream"/></StackPanel>
+              </RadioButton>
+              <RadioButton x:Name="NavLog" GroupName="nav" Style="{StaticResource Nav}">
+                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Connection log"/></StackPanel>
+              </RadioButton>
+              <RadioButton x:Name="NavSettings" GroupName="nav" Style="{StaticResource Nav}">
+                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Settings"/></StackPanel>
+              </RadioButton>
+            </StackPanel>
+            <Button x:Name="GuideBtn" Grid.Row="1" Style="{StaticResource Secondary}" Content="Product guide" Height="34" ToolTip="Open the OphiStreamer setup and troubleshooting guide"/>
+          </Grid>
         </Border>
 
         <!-- Stream page -->
@@ -93,6 +100,57 @@
                 </StackPanel>
               </Border>
 
+              <StackPanel x:Name="SetupSection" Visibility="Collapsed">
+                <TextBlock Style="{StaticResource Caption}" Text="GET STARTED"/>
+                <Border Style="{StaticResource CardBorder}">
+                  <StackPanel>
+                    <Border BorderBrush="{StaticResource Divider}" BorderThickness="0,0,0,1" Padding="16,10">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="1. PC host, controller driver &amp; firewall" FontSize="13"/>
+                          <TextBlock x:Name="StepPcHint" Text="Checking..." FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button x:Name="StepRepairBtn" Grid.Column="1" Style="{StaticResource Secondary}" Content="Repair setup"/>
+                      </Grid>
+                    </Border>
+                    <Border BorderBrush="{StaticResource Divider}" BorderThickness="0,0,0,1" Padding="16,10">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="2. Save your Apollo login" FontSize="13"/>
+                          <TextBlock x:Name="StepApolloHint" Text="Create a login in Apollo, then save it in Settings for PIN-free pairing." FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                          <Button x:Name="OpenApolloBtn" Style="{StaticResource Secondary}" Content="Open Apollo" Margin="0,0,6,0"/>
+                          <Button x:Name="GoSettingsBtn" Style="{StaticResource Secondary}" Content="Settings"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                    <Border BorderBrush="{StaticResource Divider}" BorderThickness="0,0,0,1" Padding="16,10">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="3. Pin your 5 GHz phone hotspot (or home Wi-Fi)" FontSize="13"/>
+                          <TextBlock x:Name="StepHotspotHint" Text="Connect to your phone hotspot, then click Use current network below." FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button x:Name="StepPinBtn" Grid.Column="1" Style="{StaticResource Secondary}" Content="Use current"/>
+                      </Grid>
+                    </Border>
+                    <Border Padding="16,10">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="4. Install OphiStreamer on your Android phone" FontSize="13"/>
+                          <TextBlock Text="Download the latest APK, join the same network, and pair." FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button x:Name="GetPhoneAppBtn" Grid.Column="1" Style="{StaticResource Secondary}" Content="Get phone app"/>
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
               <TextBlock Style="{StaticResource Caption}" Text="CONNECT YOUR PHONE"/>
               <Border Style="{StaticResource CardBorder}">
                 <StackPanel>
@@ -129,11 +187,21 @@
             </StackPanel>
           </ScrollViewer>
 
-          <Grid Grid.Row="1" Margin="18,10,18,16">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="1.4*"/></Grid.ColumnDefinitions>
-            <Button x:Name="OpenLogsBtn" Style="{StaticResource Secondary}" Height="48" Content="Open log folder"/>
-            <Button x:Name="MainBtn" Grid.Column="2" Style="{StaticResource Primary}" Content="START GAMING MODE"/>
-          </Grid>
+          <StackPanel Grid.Row="1" Margin="18,8,18,16">
+            <TextBlock x:Name="RepairStatusText" Visibility="Collapsed" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Button x:Name="RepairBtn" Style="{StaticResource Secondary}" Height="48" Content="Repair setup"/>
+              <Button x:Name="OpenLogsBtn" Grid.Column="2" Style="{StaticResource Secondary}" Height="48" Content="Logs"/>
+              <Button x:Name="MainBtn" Grid.Column="4" Style="{StaticResource Primary}" Content="START GAMING MODE"/>
+            </Grid>
+          </StackPanel>
         </Grid>
 
         <!-- Connection log page -->

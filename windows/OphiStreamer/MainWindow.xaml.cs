@@ -20,12 +20,20 @@ public partial class MainWindow : Window
     private static readonly Brush Muted = Brush("#8B98A5");
     private static readonly Brush TextBrush = Brush("#DCDEDF");
 
+    private const string GuideUrl = "https://github.com/Ophimacus/OphiStreamer/blob/main/GUIDE.md";
+    private const string WindowsReleaseUrl = "https://github.com/Ophimacus/OphiStreamer/releases/tag/windows-latest";
+    private const string AndroidReleaseUrl = "https://github.com/Ophimacus/OphiStreamer-Android/releases/latest";
+    private const string ApolloPanelUrl = "https://localhost:47990";
+
     private readonly SessionController _session;
     private readonly AppSettings _settings;
     private List<Check> _checks = new();
     private DateTime _lastChecks = DateTime.MinValue;
     private bool _checking;
+    private bool _repairing;
     private bool _updatingSwitch;
+    private bool _wifiStandardChecked;
+    private string? _wifiStandard;
 
     /// <summary>Set by App when the user really exits (tray menu), so closing doesn't just hide.</summary>
     public bool AllowClose { get; set; }
@@ -61,14 +69,22 @@ public partial class MainWindow : Window
         GamingSwitch.Click += (_, _) => { if (!_updatingSwitch) Toggle(); };
         MainBtn.Click += (_, _) => Toggle();
         UseCurrentBtn.Click += (_, _) => UseCurrentNetwork();
+        StepPinBtn.Click += (_, _) => UseCurrentNetwork();
         CopyIpBtn.Click += (_, _) => { if (_session.Link.LaptopIp != null) Clipboard.SetText(_session.Link.LaptopIp); };
         OpenLogsBtn.Click += (_, _) => { Directory.CreateDirectory(Core.EventLog.Folder); Process.Start("explorer.exe", Core.EventLog.Folder); };
+        RepairBtn.Click += async (_, _) => await RunRepairSetupAsync();
+        StepRepairBtn.Click += async (_, _) => await RunRepairSetupAsync();
+        OpenApolloBtn.Click += (_, _) => OpenUrl(ApolloPanelUrl);
+        GoSettingsBtn.Click += (_, _) => { NavSettings.IsChecked = true; };
+        GetPhoneAppBtn.Click += (_, _) => OpenUrl(AndroidReleaseUrl);
+        GuideBtn.Click += (_, _) => OpenUrl(GuideUrl);
         SaveBtn.Click += (_, _) => SaveSettings();
         RefreshCoopClientsBtn.Click += async (_, _) => await LoadCoopClientsAsync();
         ApplyCoopBtn.Click += async (_, _) => await ApplyCoopAsync();
 
-        _session.Changed += () => Dispatcher.BeginInvoke(Refresh);
-        Refresh();
+        _session.Changed += () => Dispatcher.BeginInvoke(OnSessionChanged);
+        IsVisibleChanged += (_, _) => { if (IsVisible) Refresh(); };
+        OnSessionChanged();
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -107,6 +123,12 @@ public partial class MainWindow : Window
         Refresh();
     }
 
+    private void OnSessionChanged()
+    {
+        (Application.Current as App)?.UpdateTray(_session.Active, _session.Status);
+        if (IsVisible) Refresh();
+    }
+
     private void Refresh()
     {
         RefreshCoopPresence();
@@ -135,12 +157,50 @@ public partial class MainWindow : Window
 
         PhoneSsidText.Text = _settings.PhoneSsid ?? "Not set. Join your phone hotspot, then press Use current network.";
         UseCurrentBtn.IsEnabled = link.Ssid != null && link.Ssid != _settings.PhoneSsid;
+        StepPinBtn.IsEnabled = UseCurrentBtn.IsEnabled;
         LaptopIpText.Text = link.LaptopIp ?? "-";
 
+        RenderSetupChecklist(link);
         RenderChecks(link, active);
         if (DateTime.UtcNow - _lastChecks > TimeSpan.FromSeconds(15)) RunChecksInBackground();
         if (LogPage.Visibility == Visibility.Visible) LoadLog();
         (Application.Current as App)?.UpdateTray(active, _session.Status);
+    }
+
+    private void RenderSetupChecklist(WifiState link)
+    {
+        if (_checks.Count == 0)
+        {
+            SetupSection.Visibility = Visibility.Collapsed;
+            return;
+        }
+        bool hostOk = _checks.Any(c => c.Name == "Streaming host" && c.Level == CheckLevel.Good);
+        bool driverOk = _checks.Any(c => c.Name == "Controller driver" && c.Level == CheckLevel.Good);
+        bool fwOk = _checks.Any(c => c.Name == "Firewall rules" && c.Level == CheckLevel.Good);
+        bool pcOk = hostOk && driverOk && fwOk;
+        bool apolloOk = _apollo.HasCredentials;
+        bool hotspotOk = _settings.PhoneSsid != null;
+
+        SetupSection.Visibility = pcOk && apolloOk && hotspotOk ? Visibility.Collapsed : Visibility.Visible;
+        if (SetupSection.Visibility != Visibility.Visible) return;
+
+        StepPcHint.Text = pcOk
+            ? "Ready (Apollo, ViGEmBus and firewall rules are active)."
+            : "Missing: " + string.Join(", ", _checks.Where(c => c.Name is "Streaming host" or "Controller driver" or "Firewall rules" && c.Level != CheckLevel.Good).Select(c => c.Name));
+        StepPcHint.Foreground = pcOk ? Good : Warn;
+        StepRepairBtn.IsEnabled = !_repairing;
+
+        StepApolloHint.Text = apolloOk
+            ? "Saved in Settings. PIN-free pairing and Repair are ready."
+            : "Open Apollo once to create a username/password, then save it in Settings.";
+        StepApolloHint.Foreground = apolloOk ? Good : Muted;
+
+        StepHotspotHint.Text = hotspotOk
+            ? $"Pinned to {_settings.PhoneSsid}."
+            : link.Ssid != null
+                ? $"Connected to {link.Ssid}. Click Use current to make it your streaming network."
+                : "Connect this PC to your 5 GHz phone hotspot (or home Wi-Fi), then pin it.";
+        StepHotspotHint.Foreground = hotspotOk ? Good : Muted;
     }
 
     private void RunChecksInBackground()
@@ -148,22 +208,101 @@ public partial class MainWindow : Window
         if (_checking) return;
         _checking = true;
         _lastChecks = DateTime.UtcNow;
-        Task.Run(() => new List<Check>
+        Task.Run(() =>
         {
-            SystemChecks.Host(),
-            SystemChecks.ControllerDriver(),
-            SystemChecks.Firewall(),
-            SystemChecks.WifiStandards(WifiLink.LegacyRadioOnly()),
-            SystemChecks.Charger(),
+            if (!_wifiStandardChecked)
+            {
+                _wifiStandard = WifiLink.ReadWifiStandard();
+                _wifiStandardChecked = true;
+            }
+            return new List<Check>
+            {
+                SystemChecks.Host(),
+                SystemChecks.ControllerDriver(),
+                SystemChecks.Firewall(),
+                SystemChecks.WifiStandards(_wifiStandard),
+                SystemChecks.Charger(),
+            };
         }).ContinueWith(t =>
         {
             _checking = false;
             if (t.IsCompletedSuccessfully)
             {
                 _checks = t.Result;
-                Dispatcher.BeginInvoke(Refresh);
+                Dispatcher.BeginInvoke(() => { if (IsVisible) Refresh(); });
             }
         });
+    }
+
+    private async Task RunRepairSetupAsync()
+    {
+        if (_repairing) return;
+        var exe = Environment.ProcessPath;
+        var dir = exe != null ? Path.GetDirectoryName(exe) : null;
+        var script = dir != null ? Path.Combine(dir, "setup.ps1") : null;
+        if (script == null || !File.Exists(script))
+        {
+            var answer = MessageBox.Show(
+                this,
+                "Install with OphiStreamerSetup.exe to enable one-click Repair.\n\nOpen the Windows download page now?",
+                "Repair setup",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+            if (answer == MessageBoxResult.Yes) OpenUrl(WindowsReleaseUrl);
+            return;
+        }
+
+        _repairing = true;
+        RepairBtn.IsEnabled = StepRepairBtn.IsEnabled = false;
+        ShowRepairStatus("Running setup (approve the Windows admin prompt)...", Muted);
+        try
+        {
+            var args = $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -AppPath \"{exe}\" -InstallApollo -InstallViGEm -TuneWifi";
+            using var p = Process.Start(new ProcessStartInfo("powershell.exe", args)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden,
+            });
+            if (p != null) await p.WaitForExitAsync();
+
+            _wifiStandardChecked = false;
+            _lastChecks = DateTime.MinValue;
+            RunChecksInBackground();
+
+            var statusFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "OphiStreamer", "setup-status.txt");
+            var summary = File.Exists(statusFile) ? File.ReadAllText(statusFile).Trim() : null;
+            if (p != null && p.ExitCode == 0)
+                ShowRepairStatus(string.IsNullOrEmpty(summary) ? "Setup complete. All PC checks refreshed." : summary, Good);
+            else
+                ShowRepairStatus(string.IsNullOrEmpty(summary) ? "Setup finished with warnings. Check %ProgramData%\\OphiStreamer\\setup.log." : summary, Warn);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            ShowRepairStatus("Repair cancelled (admin prompt declined).", Warn);
+        }
+        catch (Exception e)
+        {
+            ShowRepairStatus("Repair failed: " + e.Message, Bad);
+        }
+        finally
+        {
+            _repairing = false;
+            RepairBtn.IsEnabled = StepRepairBtn.IsEnabled = true;
+        }
+    }
+
+    private void ShowRepairStatus(string text, Brush color)
+    {
+        RepairStatusText.Text = text;
+        RepairStatusText.Foreground = color;
+        RepairStatusText.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch { }
     }
 
     private void RenderChecks(WifiState link, bool active)

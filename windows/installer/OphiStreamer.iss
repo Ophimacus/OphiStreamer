@@ -31,7 +31,7 @@ CloseApplications=yes
 [Tasks]
 Name: "apollo"; Description: "Install Apollo (the streaming host) if it isn't installed"
 Name: "vigem"; Description: "Install ViGEmBus (so your controller works in games) if it isn't installed"
-Name: "wifi"; Description: "Tune the Wi-Fi adapter for streaming (802.11ac on, lowest roaming, power saving off, prefer 5 GHz)"
+Name: "wifi"; Description: "Tune Wi-Fi for streaming (802.11ax/ac, max AC performance, lowest roaming, prefer 5 GHz)"
 
 [Files]
 Source: "{#ExeDir}\OphiStreamer.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -39,6 +39,9 @@ Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\OphiStreamer"; Filename: "{app}\OphiStreamer.exe"
+
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "OphiStreamer"; Flags: uninsdeletevalue
 
 [Run]
 Filename: "powershell.exe"; \
@@ -58,4 +61,25 @@ begin
   if WizardIsTaskSelected('apollo') then Result := Result + ' -InstallApollo';
   if WizardIsTaskSelected('vigem') then Result := Result + ' -InstallViGEm';
   if WizardIsTaskSelected('wifi') then Result := Result + ' -TuneWifi';
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  StatusPath: String;
+  StatusBytes: AnsiString;
+  StatusText: String;
+begin
+  if CurPageID = wpFinished then
+  begin
+    StatusPath := ExpandConstant('{commonappdata}\OphiStreamer\setup-status.txt');
+    if LoadStringFromFile(StatusPath, StatusBytes) then
+    begin
+      StatusText := Trim(String(StatusBytes));
+      if Pos('with issues', StatusText) > 0 then
+      begin
+        WizardForm.FinishedLabel.Caption :=
+          WizardForm.FinishedLabel.Caption + #13#10 + #13#10 + StatusText;
+      end;
+    end;
+  end;
 end;
