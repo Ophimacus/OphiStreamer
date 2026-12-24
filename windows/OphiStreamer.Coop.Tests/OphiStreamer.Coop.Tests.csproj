@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../OphiStreamer/Core/CoopGuestPolicy.cs" Link="CoopGuestPolicy.cs" />
+    <Compile Include="../OphiStreamer/Core/WlanNative.cs" Link="WlanNative.cs" />
+    <Compile Include="../OphiStreamer/Core/WifiLink.cs" Link="WifiLink.cs" />
   </ItemGroup>
 </Project>

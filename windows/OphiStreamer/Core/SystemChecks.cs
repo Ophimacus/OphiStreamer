@@ -18,21 +18,21 @@ public static class SystemChecks
             return new Check("Streaming host", "Conflict", CheckLevel.Bad, "Apollo and Sunshine both running: disable SunshineService");
         if (apollo == ServiceControllerStatus.Running) return new Check("Streaming host", "Apollo", CheckLevel.Good);
         if (sunshine == ServiceControllerStatus.Running) return new Check("Streaming host", "Sunshine", CheckLevel.Warn, "Apollo is the preferred host");
-        if (apollo != null) return new Check("Streaming host", "Stopped", CheckLevel.Bad, "Start Apollo (Services > Apollo Service)");
-        return new Check("Streaming host", "Not installed", CheckLevel.Bad, "winget install ClassicOldSong.Apollo");
+        if (apollo != null) return new Check("Streaming host", "Stopped", CheckLevel.Bad, "Click Repair setup or start ApolloService in Services");
+        return new Check("Streaming host", "Not installed", CheckLevel.Bad, "Click Repair setup below to install Apollo");
     }
 
     public static Check ControllerDriver() =>
         ServiceStatus("ViGEmBus") != null
             ? new Check("Controller driver", "Ready", CheckLevel.Good)
-            : new Check("Controller driver", "Missing", CheckLevel.Bad, "winget install ViGEm.ViGEmBus");
+            : new Check("Controller driver", "Missing", CheckLevel.Bad, "Click Repair setup below to install ViGEmBus");
 
     public static Check Firewall()
     {
         int rules = CountFirewallRules("OphiStreamer");
         return rules > 0
             ? new Check("Firewall rules", "Ready", CheckLevel.Good)
-            : new Check("Firewall rules", "Missing", CheckLevel.Warn, "Run Firewall-Setup.cmd from the test kit (installer will do this)");
+            : new Check("Firewall rules", "Missing", CheckLevel.Warn, "Click Repair setup below to add local firewall rules");
     }
 
     public static Check Charger()
@@ -43,10 +43,13 @@ public static class SystemChecks
             : new Check("On charger", "On battery", CheckLevel.Warn, "Windows slows Wi-Fi and the GPU on battery");
     }
 
-    public static Check WifiStandards(bool legacyOnly) =>
-        legacyOnly
-            ? new Check("Wi-Fi standards", "802.11a/g only", CheckLevel.Bad, "Device Manager > Wi-Fi > Advanced: enable 802.11n/ac")
-            : new Check("Wi-Fi standards", "802.11ac", CheckLevel.Good);
+    public static Check WifiStandards(string? standard) =>
+        standard switch
+        {
+            "802.11a/g" => new Check("Wi-Fi standards", "802.11a/g only", CheckLevel.Bad, "Click Repair setup (or enable 802.11ac/ax in Device Manager)"),
+            null => new Check("Wi-Fi standards", "Unknown", CheckLevel.Off),
+            _ => new Check("Wi-Fi standards", standard, CheckLevel.Good),
+        };
 
     private static ServiceControllerStatus? ServiceStatus(string name)
     {

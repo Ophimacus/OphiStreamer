@@ -23,8 +23,6 @@ public sealed class ScreenSwitch : IDisposable
     private bool _handledThisStream;
     private bool _disposed;
 
-    public event Action? Changed;
-
     /// <summary>Short text for the Stream page.</summary>
     public string Status { get; private set; } = "Off";
     public bool Switched => _settings.ScreenSwitched;
@@ -47,6 +45,15 @@ public sealed class ScreenSwitch : IDisposable
         lock (_lock)
         {
             if (_disposed) return;
+            // Skip Win32 DisplayConfig polling completely when the feature is off and nothing needs recovery.
+            if (!_settings.PhoneOnlyScreen && !_settings.ScreenSwitched)
+            {
+                VirtualDisplayActive = false;
+                _seenTicks = 0;
+                _handledThisStream = false;
+                Status = "Off";
+                return;
+            }
             bool virt = Displays.AnyVirtualActive(out var names);
             if (virt != VirtualDisplayActive)
             {
@@ -79,7 +86,6 @@ public sealed class ScreenSwitch : IDisposable
                 : virt ? "Streaming, laptop screen on"
                 : "Waiting for the phone to stream";
         }
-        Changed?.Invoke();
     }
 
     private void SwitchToPhone()

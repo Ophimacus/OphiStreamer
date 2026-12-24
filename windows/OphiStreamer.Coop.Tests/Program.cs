@@ -58,4 +58,19 @@ Check(clients[1].Name == "Guest phone" && !clients[1].Connected, "Presence/name 
 list["named_certs"]![1]!["connected"] = "false";
 Reject(() => CoopGuestPolicy.ReadClients(list), "Ambiguous presence must fail closed.");
 Reject(() => CoopGuestPolicy.ReadClients(new JsonObject()), "Missing client list must be unknown, not zero.");
-Console.WriteLine($"PASS: {passed} co-op policy checks (no host access).");
+
+// WifiLink safety and Wi-Fi standard checks (Windows 0.4.0)
+Check(WifiLink.IsSafeProfileName("Honor X7d 5G"), "Normal SSID must be accepted.");
+Check(!WifiLink.IsSafeProfileName("Phone\" & calc"), "Quotes in profile name must be rejected.");
+Check(!WifiLink.IsSafeProfileName("Phone\r\nEvil"), "Control chars in profile name must be rejected.");
+Check(!WifiLink.IsSafeProfileName("   "), "Blank profile name must be rejected.");
+Check(WifiLink.ParseWifiStandard(new[] { "    Radio types supported     : 802.11b 802.11g 802.11n 802.11a 802.11ac 802.11ax" }) == "802.11ax", "Wi-Fi 6 must report 802.11ax.");
+Check(WifiLink.ParseWifiStandard(new[] { "    Tipos de radio admitidos  : 802.11a 802.11g 802.11n 802.11ac" }) == "802.11ac", "Localized drivers output must still parse 802.11ac.");
+Check(WifiLink.ParseWifiStandard(new[] { "    Radio types supported     : 802.11g 802.11a" }) == "802.11a/g", "Legacy 802.11a/g must be detected.");
+var ch36 = new WifiState(true, true, "Hotspot", "Hotspot", "5 GHz", 36, 90, 400, 400, "192.168.43.1", "192.168.43.10", false);
+var ch52 = ch36 with { Channel = 52 };
+var ch6 = ch36 with { Band = "2.4 GHz", Channel = 6 };
+Check(ch36.Is5GHz && !ch36.IsDfs, "Channel 36 must be non-DFS 5 GHz.");
+Check(ch52.Is5GHz && ch52.IsDfs, "Channel 52 must be flagged DFS.");
+Check(!ch6.Is5GHz && !ch6.IsDfs, "Channel 6 must be 2.4 GHz.");
+Console.WriteLine($"PASS: {passed} policy and Windows optimization checks (no host access).");

@@ -6,6 +6,11 @@ on:
     paths:
       - "windows/**"
       - ".github/workflows/windows.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
   workflow_dispatch:
 
 permissions:
@@ -51,6 +56,7 @@ jobs:
       # https://github.com/<owner>/<repo>/releases/download/windows-latest/OphiStreamerSetup.exe
       # https://github.com/<owner>/<repo>/releases/download/windows-latest/OphiStreamer.exe (portable)
       - name: Publish to "windows-latest" release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
